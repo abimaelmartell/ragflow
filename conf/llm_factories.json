@@ -3465,6 +3465,13 @@
             "llm": []
         },
         {
+            "name": "Firecrawl",
+            "logo": "",
+            "tags": "WEB SCRAPING,DATA SOURCE",
+            "status": "1",
+            "llm": []
+        },
+        {
             "name": "Tencent Cloud",
             "logo": "",
             "tags": "SPEECH2TEXT",

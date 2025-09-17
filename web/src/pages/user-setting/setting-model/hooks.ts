@@ -446,3 +446,39 @@ export const useHandleDeleteFactory = (llmFactory: string) => {
 
   return { handleDeleteFactory };
 };
+
+export const useSubmitFirecrawl = () => {
+  const { addLlm, loading } = useAddLlm();
+  const {
+    visible: firecrawlVisible,
+    hideModal: hideFirecrawlModal,
+    showModal: showFirecrawlModal,
+  } = useSetModalState();
+
+  const onFirecrawlSavingOk = useCallback(
+    async (payload: IAddLlmRequestBody) => {
+      const ret = await addLlm(payload);
+      if (ret === 0) {
+        hideFirecrawlModal();
+      }
+    },
+    [hideFirecrawlModal, addLlm],
+  );
+
+  const onShowFirecrawlModal = useCallback(
+    () => {
+      showFirecrawlModal();
+    },
+    [showFirecrawlModal],
+  );
+
+  return {
+    onFirecrawlSavingOk,
+    onShowFirecrawlModal,
+    firecrawlVisible,
+    hideFirecrawlModal,
+    showFirecrawlModal,
+    editMode: false,
+    loading,
+  };
+};

@@ -100,6 +100,7 @@ class FileSource(StrEnum):
     LOCAL = ""
     KNOWLEDGEBASE = "knowledgebase"
     S3 = "s3"
+    FIRECRAWL = "firecrawl"
 
 
 class CanvasType(StrEnum):

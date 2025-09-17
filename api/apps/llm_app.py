@@ -55,12 +55,43 @@ def factories():
 @validate_request("llm_factory", "api_key")
 def set_api_key():
     req = request.json
-    # test if api key works
-    chat_passed, embd_passed, rerank_passed = False, False, False
     factory = req["llm_factory"]
+
+    # Check if this is a data source provider (no LLM models)
+    llms = LLMService.query(fid=factory)
+    is_data_source_provider = len(llms) == 0
+
+    # Handle data source providers first (skip validation and save directly)
+    if is_data_source_provider:
+        llm_config = {
+            "api_key": req["api_key"],
+            "api_base": req.get("base_url", ""),
+            "max_tokens": 8192
+        }
+        provider_name = factory.lower().replace(" ", "_")
+
+        if not TenantLLMService.filter_update(
+                [TenantLLM.tenant_id == current_user.id,
+                 TenantLLM.llm_factory == factory,
+                 TenantLLM.llm_name == provider_name],
+                llm_config):
+            TenantLLMService.save(
+                tenant_id=current_user.id,
+                llm_factory=factory,
+                llm_name=provider_name,
+                model_type="data_source",
+                api_key=llm_config["api_key"],
+                api_base=llm_config["api_base"],
+                max_tokens=llm_config["max_tokens"]
+            )
+        return get_json_result(data=True)
+
+    # Handle regular LLM models with validation
+    chat_passed, embd_passed, rerank_passed = False, False, False
     extra = {"provider": factory}
     msg = ""
-    for llm in LLMService.query(fid=factory):
+
+    for llm in llms:
         if not embd_passed and llm.model_type == LLMType.EMBEDDING.value:
             assert factory in EmbeddingModel, f"Embedding model from {factory} is not supported yet."
             mdl = EmbeddingModel[factory](
@@ -83,8 +114,7 @@ def set_api_key():
                     raise Exception(m)
                 chat_passed = True
             except Exception as e:
-                msg += f"\nFail to access model({llm.fid}/{llm.llm_name}) using this api key." + str(
-                    e)
+                msg += f"\nFail to access model({llm.fid}/{llm.llm_name}) using this api key." + str(e)
         elif not rerank_passed and llm.model_type == LLMType.RERANK:
             assert factory in RerankModel, f"Re-rank model from {factory} is not supported yet."
             mdl = RerankModel[factory](
@@ -96,8 +126,7 @@ def set_api_key():
                 rerank_passed = True
                 logging.debug(f'passed model rerank {llm.llm_name}')
             except Exception as e:
-                msg += f"\nFail to access model({llm.fid}/{llm.llm_name}) using this api key." + str(
-                    e)
+                msg += f"\nFail to access model({llm.fid}/{llm.llm_name}) using this api key." + str(e)
         if any([embd_passed, chat_passed, rerank_passed]):
             msg = ''
             break
@@ -113,7 +142,7 @@ def set_api_key():
         if n in req:
             llm_config[n] = req[n]
 
-    for llm in LLMService.query(fid=factory):
+    for llm in llms:
         llm_config["max_tokens"]=llm.max_tokens
         if not TenantLLMService.filter_update(
                 [TenantLLM.tenant_id == current_user.id,
@@ -187,6 +216,9 @@ def add_llm():
 
     elif factory == "Fish Audio":
         api_key = apikey_json(["fish_audio_ak", "fish_audio_refid"])
+
+    elif factory == "Firecrawl":
+        api_key = apikey_json(["api_key", "timeout", "rate_limit_retry_delay"])
 
     elif factory == "Google Cloud":
         api_key = apikey_json(["google_project_id", "google_region", "google_service_account_key"])
@@ -345,7 +377,9 @@ def my_llms():
                 })
         else:
             res = {}
-            for o in TenantLLMService.get_my_llms(current_user.id):
+            my_llms = TenantLLMService.get_my_llms(current_user.id)
+
+            for o in my_llms:
                 if o["llm_factory"] not in res:
                     res[o["llm_factory"]] = {
                         "tags": o["tags"],

@@ -37,6 +37,7 @@ import { isLocalLlmFactory } from '../utils';
 import ApiKeyModal from './api-key-modal';
 import AzureOpenAIModal from './azure-openai-modal';
 import BedrockModal from './bedrock-modal';
+import FirecrawlModal from './firecrawl-modal';
 import FishAudioModal from './fish-audio-modal';
 import GoogleModal from './google-modal';
 import {
@@ -45,6 +46,7 @@ import {
   useSubmitApiKey,
   useSubmitAzure,
   useSubmitBedrock,
+  useSubmitFirecrawl,
   useSubmitFishAudio,
   useSubmitGoogle,
   useSubmitHunyuan,
@@ -315,6 +317,15 @@ const UserSettingModel = () => {
     AzureAddingLoading,
   } = useSubmitAzure();
 
+  const {
+    firecrawlVisible,
+    hideFirecrawlModal,
+    onShowFirecrawlModal,
+    onFirecrawlSavingOk,
+    editMode: firecrawlEditMode,
+    loading: firecrawlLoading,
+  } = useSubmitFirecrawl();
+
   const ModalMap = useMemo(
     () => ({
       [LLMFactory.Bedrock]: showBedrockAddingModal,
@@ -323,6 +334,7 @@ const UserSettingModel = () => {
       [LLMFactory.XunFeiSpark]: showSparkAddingModal,
       [LLMFactory.BaiduYiYan]: showyiyanAddingModal,
       [LLMFactory.FishAudio]: showFishAudioAddingModal,
+      [LLMFactory.Firecrawl]: onShowFirecrawlModal,
       [LLMFactory.TencentCloud]: showTencentCloudAddingModal,
       [LLMFactory.GoogleCloud]: showGoogleAddingModal,
       [LLMFactory.AzureOpenAI]: showAzureAddingModal,
@@ -335,6 +347,7 @@ const UserSettingModel = () => {
       showSparkAddingModal,
       showyiyanAddingModal,
       showFishAudioAddingModal,
+      onShowFirecrawlModal,
       showGoogleAddingModal,
       showAzureAddingModal,
     ],
@@ -563,6 +576,15 @@ const UserSettingModel = () => {
         loading={FishAudioAddingLoading}
         llmFactory={LLMFactory.FishAudio}
       ></FishAudioModal>
+      <FirecrawlModal
+        visible={firecrawlVisible}
+        hideModal={hideFirecrawlModal}
+        onOk={onFirecrawlSavingOk}
+        loading={firecrawlLoading}
+        initialValue=""
+        llmFactory={LLMFactory.Firecrawl}
+        editMode={firecrawlEditMode}
+      ></FirecrawlModal>
       <BedrockModal
         visible={bedrockAddingVisible}
         hideModal={hideBedrockAddingModal}

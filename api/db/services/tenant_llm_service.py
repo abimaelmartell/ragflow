@@ -18,6 +18,7 @@ from langfuse import Langfuse
 from api import settings
 from api.db import LLMType
 from api.db.db_models import DB, LLMFactories, TenantLLM
+from peewee import JOIN
 from api.db.services.common_service import CommonService
 from api.db.services.langfuse_service import TenantLangfuseService
 from api.db.services.user_service import TenantService
@@ -58,9 +59,26 @@ class TenantLLMService(CommonService):
     @DB.connection_context()
     def get_my_llms(cls, tenant_id):
         fields = [cls.model.llm_factory, LLMFactories.logo, LLMFactories.tags, cls.model.model_type, cls.model.llm_name, cls.model.used_tokens]
-        objs = cls.model.select(*fields).join(LLMFactories, on=(cls.model.llm_factory == LLMFactories.name)).where(cls.model.tenant_id == tenant_id, ~cls.model.api_key.is_null()).dicts()
 
-        return list(objs)
+        # Get regular LLM models (with JOIN to LLMFactories, excluding data sources)
+        regular_objs = cls.model.select(*fields).join(LLMFactories, on=(cls.model.llm_factory == LLMFactories.name)).where(
+            cls.model.tenant_id == tenant_id,
+            ~cls.model.api_key.is_null(),
+            cls.model.model_type != "data_source"
+        ).dicts()
+
+        # Get data source providers (with LEFT JOIN to handle missing entries)
+        data_source_fields = [cls.model.llm_factory, cls.model.model_type, cls.model.llm_name, cls.model.used_tokens]
+        data_source_objs = cls.model.select(*data_source_fields, LLMFactories.logo, LLMFactories.tags).join(LLMFactories, JOIN.LEFT_OUTER, on=(cls.model.llm_factory == LLMFactories.name)).where(
+            cls.model.tenant_id == tenant_id,
+            ~cls.model.api_key.is_null(),
+            cls.model.model_type == "data_source"
+        ).dicts()
+
+        # Combine results
+        all_objs = list(regular_objs) + list(data_source_objs)
+
+        return all_objs
 
     @staticmethod
     def split_model_name_and_factory(model_name):
